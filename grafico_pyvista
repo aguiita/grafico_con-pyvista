@@ -1,0 +1,94 @@
+import numpy as np
+import os
+import time
+from skimage import io
+import pyvista as pv
+
+# ---------------------------
+# 1. Cargar imágenes
+# ---------------------------
+ruta_imagenes = "/Users/agmendez/agusmendez/fotosmoneda"
+archivos = [os.path.join(ruta_imagenes, f) 
+            for f in os.listdir(ruta_imagenes) 
+            if f.lower().endswith(".png")]
+
+imagenes = []
+for archivo in archivos:
+    try:
+        img = io.imread(archivo, as_gray=True)
+        imagenes.append(img)
+        print(f"Leída correctamente: {archivo}")
+    except Exception as e:
+        print(f"No se pudo leer {archivo}: {e}")
+
+inicio = time.time()
+
+# Crear volumen 3D (Z, Y, X)
+volumen = np.stack(imagenes, axis=0)
+print("Dimensiones del volumen:", volumen.shape)
+
+# ---------------------------
+# 2. Generar coordenadas
+# ---------------------------
+Z, Y, X = np.indices(volumen.shape)
+x_all = X.flatten()
+y_all = Y.flatten()
+z_all = Z.flatten()
+C_all = volumen.flatten()
+
+# ---------------------------
+# 3. Función de filtrado
+# ---------------------------
+def filtrar(valorumbral):
+    
+    mask = C_all > valorumbral
+    return x_all[mask], y_all[mask], z_all[mask], C_all[mask]
+
+# ---------------------------
+# 4. Visualización inicial
+# ---------------------------
+umbral_inicial = 0.9  # valor entre 0 y 1
+x, y, z, C = filtrar(umbral_inicial)
+
+points = np.column_stack((x, y, z))
+cloud = pv.PolyData(points)
+cloud['intensity'] = C
+
+plotter = pv.Plotter()
+actor = plotter.add_points(
+    cloud,
+    scalars='intensity',
+    cmap='viridis',
+    point_size=3,
+    render_points_as_spheres=True,
+)
+plotter.add_scalar_bar(title="Intensidad")
+
+# ---------------------------
+# 5. Slider interactivo
+# ---------------------------
+def actualizar_umbral(val):
+    """Función que actualiza el scatter al mover el slider"""
+    x, y, z, C = filtrar(val)
+    if len(x) == 0:
+        print(" No hay puntos para este umbral")
+        return
+    pts = np.column_stack((x, y, z))
+    nueva_cloud = pv.PolyData(pts)
+    nueva_cloud['intensity'] = C
+    actor.mapper.SetInputData(nueva_cloud)  # actualizar la nube
+    plotter.render()
+
+plotter.add_slider_widget(
+    callback=actualizar_umbral,
+    rng=[0.0, 1.0],       # rango del slider
+    value=umbral_inicial, # valor inicial
+    title="Umbral de intensidad",
+    style="modern",
+)
+
+# Mostrar ventana
+plotter.show()
+
+fin = time.time()
+print(f"Tiempo total: {fin - inicio:.2f} segundos")
