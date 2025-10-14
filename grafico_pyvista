@@ -58,7 +58,7 @@ plotter = pv.Plotter()
 actor = plotter.add_points(
     cloud,
     scalars='intensity',
-    cmap='viridis',
+    cmap='gray',
     point_size=3,
     render_points_as_spheres=True,
 )
